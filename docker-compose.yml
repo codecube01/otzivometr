@@ -1,0 +1,14 @@
+services:
+  otzivometr:
+    build: .
+    container_name: otzivometr
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3005}:8000"
+    volumes:
+      - otzivometr-data:/app/data
+
+# Именованный том: права на каталог берутся из образа, и процесс без root может писать базу.
+volumes:
+  otzivometr-data:
