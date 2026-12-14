@@ -165,7 +165,7 @@ def test_unknown_slug_is_404(api):
 
 def test_health_and_config(api):
     assert api.get("/api/health").json() == {"ok": True}
-    assert set(api.get("/api/config").json()) == {"bot_username", "example_slug"}
+    assert set(api.get("/api/config").json()) == {"bot_username", "example_slug", "checks_left"}
 
 
 def test_reports_interrupted_by_restart_become_errors(tmp_path):

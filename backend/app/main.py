@@ -68,7 +68,8 @@ async def health():
 async def get_config():
     example = db.get_report(state["example_slug"]) if state["example_slug"] else None
     ready = bool(example) and example["status"] == "done"
-    return {"bot_username": state["bot_username"], "example_slug": state["example_slug"] if ready else ""}
+    return {"bot_username": state["bot_username"], "example_slug": state["example_slug"] if ready else "",
+            "checks_left": db.llm_usage()["left"] // pipeline.LLM_CALLS_PER_REPORT}
 
 
 @app.post("/api/reports")

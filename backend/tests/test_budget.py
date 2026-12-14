@@ -72,3 +72,11 @@ def test_limit_hit_in_the_middle_of_report_gives_ai_limit_error(api, monkeypatch
     monkeypatch.setattr(analysis, "analyze", analyze)
     body = wait(api, create(api).json()["slug"])
     assert (body["status"], body["error"]) == ("error", "ai_limit")
+
+
+def test_config_reports_how_many_free_checks_are_left(api):
+    db.set_llm_limit(7)   # семь обращений — три полных разбора, четвёртый не соберётся
+    assert api.get("/api/config").json()["checks_left"] == 3
+    wait(api, create(api).json()["slug"])   # ИИ в тесте подменён, счётчик не тратится
+    db.take_llm_call(); db.take_llm_call()
+    assert api.get("/api/config").json()["checks_left"] == 2

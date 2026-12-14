@@ -1325,3 +1325,19 @@ a {
     animation: none;
   }
 }
+
+/* Полоска «бесплатная версия» над страницей */
+.free-note {
+  margin: 0;
+  padding: 7px 16px;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--good-wash);
+  border-bottom: 1px solid var(--line);
+}
+
+.free-note-empty {
+  background: var(--bad-wash);
+}

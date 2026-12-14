@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createReport, getConfig } from './api.js';
 import Landing from './components/Landing.jsx';
 import ReportPage from './components/ReportPage.jsx';
+import FreeNote from './components/FreeNote.jsx';
 
 function slugFromPath() {
   const match = window.location.pathname.match(/^\/r\/([a-z0-9]+)\/?$/);
@@ -18,10 +19,14 @@ export const SUBMIT_ERRORS = {
 
 export default function App() {
   const [slug, setSlug] = useState(slugFromPath);
-  const [config, setConfig] = useState({ bot_username: '', example_slug: '' });
+  const [config, setConfig] = useState({ bot_username: '', example_slug: '', checks_left: null });
 
+  // после каждого перехода остаток бесплатных разборов мог измениться
   useEffect(() => {
     getConfig().then(setConfig).catch(() => {});
+  }, [slug]);
+
+  useEffect(() => {
     const onPop = () => setSlug(slugFromPath());
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -41,8 +46,14 @@ export default function App() {
     [open],
   );
 
-  if (slug) {
-    return <ReportPage key={slug} slug={slug} config={config} onHome={() => open(null)} onSubmit={submit} />;
-  }
-  return <Landing config={config} onSubmit={submit} onOpen={open} />;
+  return (
+    <>
+      <FreeNote left={config.checks_left} />
+      {slug ? (
+        <ReportPage key={slug} slug={slug} config={config} onHome={() => open(null)} onSubmit={submit} />
+      ) : (
+        <Landing config={config} onSubmit={submit} onOpen={open} />
+      )}
+    </>
+  );
 }
