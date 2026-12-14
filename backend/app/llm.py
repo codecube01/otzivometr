@@ -4,13 +4,17 @@ import json
 
 import httpx
 
-from . import config
+from . import config, db
 
 RETRY_DELAY = 1.5
 
 
 class LLMError(Exception):
     pass
+
+
+class LLMLimitError(LLMError):
+    """Пожизненный лимит обращений к ИИ исчерпан."""
 
 
 async def _once(client: httpx.AsyncClient, payload: dict) -> dict:
@@ -45,6 +49,8 @@ async def complete_json(model: str, system: str, user: str, schema_name: str, sc
         "response_format": {"type": "json_schema",
                             "json_schema": {"name": schema_name, "strict": True, "schema": schema}},
     }
+    if not db.take_llm_call():   # одно обращение = один вызов, повторная попытка не считается отдельно
+        raise LLMLimitError("лимит обращений к ИИ исчерпан")
     own = client is None
     http = client or httpx.AsyncClient(timeout=120)
     try:

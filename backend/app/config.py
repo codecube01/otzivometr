@@ -39,4 +39,6 @@ REPORT_TTL_HOURS = int(os.environ.get("REPORT_TTL_HOURS", "24"))
 MONITOR_INTERVAL_MIN = int(os.environ.get("MONITOR_INTERVAL_MIN", "60"))
 REPORTS_PER_IP_PER_HOUR = int(os.environ.get("REPORTS_PER_IP_PER_HOUR", "6"))
 REPORTS_PER_DAY = int(os.environ.get("REPORTS_PER_DAY", "300"))
+# Сколько всего обращений к ИИ разрешено за всё время. Попадает в базу при первом запуске, дальше меняется там.
+LLM_CALLS_LIMIT = int(os.environ.get("LLM_CALLS_LIMIT", "1000"))
 EXAMPLE_BRANCH_ID = os.environ.get("EXAMPLE_BRANCH_ID", "")

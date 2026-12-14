@@ -10,6 +10,7 @@ from .limits import RateLimiter
 log = logging.getLogger("otzivometr.pipeline")
 
 MIN_TEXTED = 5
+LLM_CALLS_PER_REPORT = 2   # разбор тем и черновики ответов
 MIN_PASTED_CHARS = 40
 ip_limiter = RateLimiter(config.REPORTS_PER_IP_PER_HOUR, 3600)
 _tasks: set[asyncio.Task] = set()
@@ -45,6 +46,9 @@ async def start_report(url: str | None, text: str | None, ip: str) -> str:
     day_ago = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
     if db.count_reports_since(day_ago) >= config.REPORTS_PER_DAY or not ip_limiter.allow(ip, time.time()):
         raise ApiError("rate_limited", 429)
+
+    if db.llm_usage()["left"] < LLM_CALLS_PER_REPORT:
+        raise ApiError("ai_limit", 503)
 
     slug = db.create_report(branch_id)
     task = asyncio.create_task(build_report(slug, branch_id, text))
@@ -93,6 +97,8 @@ async def _build(slug: str, branch_id: str | None, text: str | None) -> dict:
             negatives = [by_id[i] for i in result["negative_review_ids"]
                          if len(by_id[i]["text"].strip()) >= stats.MIN_REPLY_TEXT][:6]
             drafts = await analysis.draft_replies(negatives)
+    except llm.LLMLimitError as exc:
+        raise _Stop("ai_limit") from exc
     except llm.LLMError as exc:
         log.warning("llm failed for %s: %s", slug, exc)
         raise _Stop("llm_failed") from exc

@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 CREATE TABLE IF NOT EXISTS branches (
     branch_id TEXT PRIMARY KEY, name TEXT, rating REAL, total INTEGER,
     last_review_date TEXT, last_checked_at TEXT, last_digest_at TEXT);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
 """
 
 
@@ -41,6 +42,9 @@ def init(path: Path | str | None = None) -> None:
         _conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         _conn.row_factory = sqlite3.Row
         _conn.executescript(SCHEMA)
+        # лимит из настроек берётся только для новой базы; дальше главное — значение в базе
+        _conn.execute("INSERT OR IGNORE INTO settings VALUES ('llm_calls_limit', ?)", (config.LLM_CALLS_LIMIT,))
+        _conn.execute("INSERT OR IGNORE INTO settings VALUES ('llm_calls_used', 0)")
 
 
 def _run(sql: str, params: tuple = ()) -> list[sqlite3.Row]:
@@ -130,3 +134,26 @@ def upsert_branch(branch_id: str, **fields) -> None:
     if fields:
         sets = ", ".join(f"{k} = ?" for k in fields)
         _run(f"UPDATE branches SET {sets} WHERE branch_id = ?", (*fields.values(), branch_id))
+
+
+# --- пожизненный лимит обращений к ИИ ---
+
+def llm_usage() -> dict:
+    values = {row["key"]: row["value"] for row in _run("SELECT key, value FROM settings")}
+    used, limit = values.get("llm_calls_used", 0), values.get("llm_calls_limit", 0)
+    return {"used": used, "limit": limit, "left": max(limit - used, 0)}
+
+
+def take_llm_call() -> bool:
+    """Списывает одно обращение. False — лимит исчерпан, к модели идти нельзя."""
+    if _conn is None:   # база не открыта (отдельные проверки модуля) — учёт не ведём
+        return True
+    with _lock:
+        cursor = _conn.execute(
+            "UPDATE settings SET value = value + 1 WHERE key = 'llm_calls_used' "
+            "AND value < (SELECT value FROM settings WHERE key = 'llm_calls_limit')")
+        return cursor.rowcount == 1
+
+
+def set_llm_limit(limit: int) -> None:
+    _run("UPDATE settings SET value = ? WHERE key = 'llm_calls_limit'", (max(int(limit), 0),))
